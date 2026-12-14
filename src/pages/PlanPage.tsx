@@ -11,6 +11,7 @@ import {
 } from '../lib/api'
 import { INQUIRY_STAGE_LABELS } from '../types'
 import type { InquiryStage, PlanEvent } from '../types'
+import PhoneInquiryCard from '../components/PhoneInquiryCard'
 
 type Mode = 'week' | 'month'
 
@@ -460,6 +461,8 @@ export default function PlanPage() {
             <div className="text-slate-500 dark:text-slate-400">{onlyOpen ? 'len nevybavené dopyty ✕' : 'nevybavených dopytov'}</div>
           </button>
         </div>
+
+        <PhoneInquiryCard onCreated={loadEvents} />
 
         <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-4">
           {!showForm ? (

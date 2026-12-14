@@ -19,6 +19,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
 
   const { password } = req.body || {}
   if (typeof password !== 'string' || !(await checkPassword(password))) {
+    // Slows down password guessing; a real user only notices a short pause.
+    await new Promise((r) => setTimeout(r, 1500))
     return res.status(401).json({ error: 'Nesprávne heslo.' })
   }
 

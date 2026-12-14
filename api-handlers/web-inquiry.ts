@@ -56,10 +56,17 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     return res.status(401).json({ error: 'Neplatný token.' })
   }
 
-  const body = req.body || {}
+  const result = await createInquiry(req.body || {})
+  return res.status(result.status).json(result.json)
+}
+
+// Shared by the website webhook above and the manual "Dopyt z telefónu" form
+// in Plán (api-handlers/manual-inquiry.ts), so both create exactly the same
+// customer + WebInquiry + "Nový dopyt" calendar card.
+export async function createInquiry(body: any): Promise<{ status: number; json: unknown }> {
   const name = clean(body.name)
   if (!name) {
-    return res.status(400).json({ error: 'Meno je povinné.' })
+    return { status: 400, json: { error: 'Meno je povinné.' } }
   }
   const email = clean(body.email)
   const phone = clean(body.phone)
@@ -96,7 +103,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     orderBy: { createdAt: 'desc' },
   })
   if (recent) {
-    return res.status(200).json({ webInquiryId: recent.id, duplicate: true })
+    return { status: 200, json: { webInquiryId: recent.id, duplicate: true } }
   }
 
   const a = body.attribution && typeof body.attribution === 'object' ? body.attribution : {}
@@ -136,5 +143,5 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     },
   })
 
-  return res.status(201).json({ webInquiryId: inquiry.id, calendarEventId: event.id })
+  return { status: 201, json: { webInquiryId: inquiry.id, calendarEventId: event.id } }
 }

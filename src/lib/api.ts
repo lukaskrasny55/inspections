@@ -56,6 +56,27 @@ export async function fetchPlan(params: { from: string; to: string }) {
   return offlineGet<PlanEvent[]>(`/api/plan?${search.toString()}`, 'Nepodarilo sa načítať plán.')
 }
 
+export async function createManualInquiry(data: {
+  name: string
+  phone: string
+  email: string | null
+  address: string | null
+  message: string | null
+  channel: string
+}) {
+  const res = await fetch('/api/manual-inquiry', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'same-origin',
+    body: JSON.stringify(data),
+  })
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}))
+    throw new Error(body.error || 'Nepodarilo sa uložiť dopyt (ste online?).')
+  }
+  return res.json()
+}
+
 export interface InquirySources {
   total: number
   channels: { channel: string; inquiries: number; bookings: number; inspections: number }[]

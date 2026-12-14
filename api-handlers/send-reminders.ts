@@ -288,7 +288,44 @@ export default async function handler(_req: IncomingMessage, res: ApiResponse) {
     }
   }
 
+  // Daily digest of web inquiries still in "Nový dopyt" after a day (only the
+  // last 14 days, so a forgotten old card doesn't nag forever). One e-mail to
+  // the owner; nothing is sent to customers and nothing is changed in the DB.
+  let staleInquiries = 0
+  if (ownerEmail) {
+    const dayAgo = new Date(today)
+    dayAgo.setDate(dayAgo.getDate() - 1)
+    const twoWeeksAgo = new Date(today)
+    twoWeeksAgo.setDate(twoWeeksAgo.getDate() - 14)
+    const stale = await prisma.calendarEvent.findMany({
+      where: {
+        date: { gte: twoWeeksAgo, lt: dayAgo },
+        OR: [{ inquiryStage: 'new' }, { inquiryStage: null, title: { startsWith: 'Nový dopyt' } }],
+      },
+      orderBy: { date: 'asc' },
+    })
+    staleInquiries = stale.length
+    if (stale.length > 0) {
+      const lines = stale.map((ev: { date: Date; title: string }) => `• ${escapeHtml(formatDate(ev.date))} – ${escapeHtml(ev.title.replace(/^Nový dopyt:\s*/, ''))}`)
+      const ok = await sendEmail(resend, {
+        from: 'TMS Hydra <info@tmshydra.com>',
+        to: ownerEmail,
+        subject: `Nevybavené dopyty: ${stale.length}`,
+        html: wrapEmail(`
+          <h2 style="color:${BRAND.heading};margin-bottom:16px;">Dopyty, ktoré čakajú na odpoveď</h2>
+          <p>Tieto dopyty sú v Pláne stále v stave „Nový dopyt“ dlhšie ako deň:</p>
+          <p>${lines.join('<br>')}</p>
+          <p>Po vybavení zmeň v Pláne stav dopytu – pripomienka potom prestane chodiť.</p>
+          <hr style="border:none;border-top:1px solid #e2e8f0;margin:24px 0;">
+          <p style="color:${BRAND.muted};font-size:12px">Automatická pripomienka z aplikácie TMS Hydra Obhliadky</p>
+        `),
+      })
+      results.push({ id: 'stale-inquiries', status: ok ? 'sent' : 'failed' })
+    }
+  }
+
   return res.status(200).json({
+    staleInquiries,
     range: { from: start.toISOString(), to: end.toISOString() },
     sent: results.filter((r) => r.status === 'sent').length,
     skipped: results.filter((r) => r.status === 'skipped').length,

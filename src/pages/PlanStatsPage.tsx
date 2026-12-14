@@ -11,6 +11,9 @@ const CHANNEL_LABEL: Record<string, string> = {
   instagram: 'Instagram',
   referral: 'Odkaz z iného webu',
   direct: 'Priamy vstup',
+  other: 'Iný zdroj',
+  google_maps: 'Google mapy / firemný profil',
+  recommendation: 'Odporúčanie',
   unknown: 'Nezistené (pred meraním)',
 }
 import { INQUIRY_STAGE_LABELS } from '../types'
