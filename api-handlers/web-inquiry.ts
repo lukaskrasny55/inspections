@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'http'
 import { prisma } from '../lib/prisma.js'
-import { ensureCalendarSchema } from '../lib/ensure-schema.js'
+import { ensureCalendarSchema, ensureWebInquirySchema } from '../lib/ensure-schema.js'
 
 interface ApiRequest extends IncomingMessage {
   query: Record<string, string | string[] | undefined>
@@ -23,12 +23,13 @@ function todayAtMidnight(): Date {
   return new Date(now.getFullYear(), now.getMonth(), now.getDate())
 }
 
-function buildNotes(fields: { message: string | null; email: string | null; phone: string | null; address: string | null; source: string | null }): string {
+function buildNotes(fields: { message: string | null; email: string | null; phone: string | null; address: string | null; source: string | null; channel?: string | null }): string {
   const lines: string[] = []
   if (fields.phone) lines.push(`Telefón: ${fields.phone}`)
   if (fields.email) lines.push(`Email: ${fields.email}`)
   if (fields.address) lines.push(`Adresa: ${fields.address}`)
   if (fields.source) lines.push(`Zdroj: ${fields.source}`)
+  if (fields.channel) lines.push(`Kanál: ${fields.channel}`)
   if (fields.message) lines.push('', fields.message)
   return lines.join('\n')
 }
@@ -82,6 +83,28 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     })
   }
 
+  await ensureWebInquirySchema()
+
+  // Server-side dedupe: the same person sending the same message within 10 min
+  // (double click / retry) must not create extra inquiries or calendar events.
+  const recent = await prisma.webInquiry.findFirst({
+    where: {
+      createdAt: { gte: new Date(Date.now() - 10 * 60 * 1000) },
+      message,
+      ...(phone ? { phone } : { email: email ?? '' }),
+    },
+    orderBy: { createdAt: 'desc' },
+  })
+  if (recent) {
+    return res.status(200).json({ webInquiryId: recent.id, duplicate: true })
+  }
+
+  const a = body.attribution && typeof body.attribution === 'object' ? body.attribution : {}
+  const attr = (k: string) => {
+    const v = clean(a[k])
+    return v ? v.slice(0, 300) : null
+  }
+
   const inquiry = await prisma.webInquiry.create({
     data: {
       customerId: customer.id,
@@ -91,6 +114,14 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       address,
       message,
       source,
+      channel: attr('channel'),
+      utmSource: attr('utm_source'),
+      utmMedium: attr('utm_medium'),
+      utmCampaign: attr('utm_campaign'),
+      utmTerm: attr('utm_term'),
+      gclid: attr('gclid'),
+      landingPage: attr('landing_page'),
+      referrer: attr('referrer'),
     },
   })
 
@@ -101,7 +132,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       inquiryStage: 'new',
       webInquiryId: inquiry.id,
       date: todayAtMidnight(),
-      notes: buildNotes({ message, email, phone, address, source }),
+      notes: buildNotes({ message, email, phone, address, source, channel: inquiry.channel }),
     },
   })
 

@@ -56,6 +56,16 @@ export async function fetchPlan(params: { from: string; to: string }) {
   return offlineGet<PlanEvent[]>(`/api/plan?${search.toString()}`, 'Nepodarilo sa načítať plán.')
 }
 
+export interface InquirySources {
+  total: number
+  channels: { channel: string; inquiries: number; bookings: number; inspections: number }[]
+}
+
+export async function fetchInquirySources(params: { from: string; to: string }) {
+  const search = new URLSearchParams({ from: params.from, to: params.to })
+  return offlineGet<InquirySources>(`/api/inquiry-sources?${search.toString()}`, 'Nepodarilo sa načítať zdroje dopytov.')
+}
+
 export async function fetchWorkSummary(params: { from: string; to: string }) {
   const search = new URLSearchParams({ from: params.from, to: params.to })
   return offlineGet<WorkSummary>(`/api/work-summary?${search.toString()}`, 'Nepodarilo sa načítať súhrn.')

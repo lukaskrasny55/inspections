@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'http'
 import { prisma } from '../lib/prisma.js'
-import { ensureCalendarSchema } from '../lib/ensure-schema.js'
+import { ensureCalendarSchema, ensureWebInquirySchema } from '../lib/ensure-schema.js'
 
 interface ApiRequest extends IncomingMessage {
   query: Record<string, string | string[] | undefined>
@@ -21,6 +21,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     return res.status(405).json({ error: 'Method not allowed' })
   }
   await ensureCalendarSchema()
+  await ensureWebInquirySchema()
 
   const { calendarEventId, date, time } = req.body || {}
   if (typeof calendarEventId !== 'string' || !calendarEventId) {

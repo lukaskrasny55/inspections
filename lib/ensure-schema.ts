@@ -19,5 +19,21 @@ export function ensureCalendarSchema(): Promise<void> {
   return done
 }
 
+let attrDone: Promise<void> | null = null
+
+export function ensureWebInquirySchema(): Promise<void> {
+  if (!attrDone) {
+    attrDone = (async () => {
+      for (const col of ['channel', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'gclid', 'landing_page', 'referrer']) {
+        await prisma.$executeRawUnsafe(`ALTER TABLE "web_inquiries" ADD COLUMN IF NOT EXISTS "${col}" TEXT`)
+      }
+    })().catch((err) => {
+      attrDone = null
+      throw err
+    })
+  }
+  return attrDone
+}
+
 export const INQUIRY_STAGES = ['new', 'handled', 'ordered', 'declined', 'completed'] as const
 export type InquiryStage = (typeof INQUIRY_STAGES)[number]

@@ -1,6 +1,18 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { fetchPlan } from '../lib/api'
+import { fetchInquirySources, fetchPlan } from '../lib/api'
+import type { InquirySources } from '../lib/api'
+
+const CHANNEL_LABEL: Record<string, string> = {
+  google_ads: 'Google reklama',
+  google_organic: 'Google vyhľadávanie (organika)',
+  other_organic: 'Iný vyhľadávač',
+  facebook: 'Facebook',
+  instagram: 'Instagram',
+  referral: 'Odkaz z iného webu',
+  direct: 'Priamy vstup',
+  unknown: 'Nezistené (pred meraním)',
+}
 import { INQUIRY_STAGE_LABELS } from '../types'
 import type { InquiryStage, PlanEvent } from '../types'
 
@@ -59,6 +71,7 @@ export default function PlanStatsPage() {
   const [events, setEvents] = useState<PlanEvent[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [sources, setSources] = useState<InquirySources | null>(null)
 
   const { fromStr, toStr } = useMemo(() => {
     if (preset === 'custom') return { fromStr: customFrom, toStr: customTo }
@@ -73,6 +86,13 @@ export default function PlanStatsPage() {
     let cancelled = false
     setLoading(true)
     setError(null)
+    fetchInquirySources({ from: fromStr, to: toStr })
+      .then((s) => {
+        if (!cancelled) setSources(s)
+      })
+      .catch(() => {
+        if (!cancelled) setSources(null)
+      })
     fetchPlan({ from: fromStr, to: toStr })
       .then((data) => {
         if (!cancelled) setEvents(data)
@@ -215,6 +235,26 @@ export default function PlanStatsPage() {
                   })
                 )}
               </div>
+
+              {sources && sources.total > 0 && (
+                <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-4 space-y-2">
+                  <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-300">Odkiaľ prišli dopyty (web + rezervácie)</h2>
+                  <div className="grid grid-cols-[1fr_auto_auto_auto] gap-x-4 gap-y-1 text-sm items-center">
+                    <div className="text-xs text-slate-400">Kanál</div>
+                    <div className="text-xs text-slate-400 text-right">Dopyty</div>
+                    <div className="text-xs text-slate-400 text-right">Rezerv.</div>
+                    <div className="text-xs text-slate-400 text-right">Obhliadky</div>
+                    {sources.channels.map((c) => (
+                      <div key={c.channel} className="contents">
+                        <div className="text-slate-700 dark:text-slate-300">{CHANNEL_LABEL[c.channel] ?? c.channel}</div>
+                        <div className="text-right text-slate-900 dark:text-slate-50">{c.inquiries}</div>
+                        <div className="text-right text-slate-900 dark:text-slate-50">{c.bookings}</div>
+                        <div className="text-right text-slate-900 dark:text-slate-50">{c.inspections}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               <div className="text-xs text-slate-400 leading-relaxed">
                 Dopyty = webové dopyty v pláne podľa dátumu dopytu. Spracované = dopyty, ktoré už nie sú v stave „Nový dopyt“. Obhliadky a realizácie sa počítajú podľa naplánovaného

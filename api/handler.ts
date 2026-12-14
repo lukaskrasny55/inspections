@@ -74,6 +74,7 @@ import techniciansId from '../api-handlers/technicians/[id].js'
 import inquiryVisit from '../api-handlers/inquiry-visit.js'
 import webInquiry from '../api-handlers/web-inquiry.js'
 import workSummary from '../api-handlers/work-summary.js'
+import inquirySources from '../api-handlers/inquiry-sources.js'
 
 interface ApiRequest extends IncomingMessage {
   query: Record<string, string | string[] | undefined>
@@ -123,6 +124,7 @@ const STATIC_ROUTES: Record<string, Handler> = {
   'inquiry-visit': inquiryVisit,
   'web-inquiry': webInquiry,
   'work-summary': workSummary,
+  'inquiry-sources': inquirySources,
 }
 
 // Dynamic `[id]` routes, keyed by the parent path (path minus the trailing id segment).
